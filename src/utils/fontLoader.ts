@@ -67,6 +67,7 @@ export const GOOGLE_FONTS_CATALOG: GoogleFontMeta[] = [
   { family: 'DM Serif Display', category: 'serif', weights: [400], hasItalic: true, cyrillic: false },
   { family: 'Bitter', category: 'serif', weights: [300, 400, 500, 600, 700, 800], hasItalic: true, cyrillic: true },
   { family: 'Spectral', category: 'serif', weights: [300, 400, 500, 600, 700, 800], hasItalic: true, cyrillic: true },
+  { family: 'Stoke', category: 'serif', weights: [300, 400], cyrillic: false },
   { family: 'JetBrains Mono', category: 'mono', weights: [300, 400, 500, 600, 700, 800], hasItalic: true, cyrillic: true },
   { family: 'IBM Plex Mono', category: 'mono', weights: [300, 400, 500, 600, 700], hasItalic: true, cyrillic: true },
   { family: 'Space Mono', category: 'mono', weights: [400, 700], hasItalic: true, cyrillic: false },

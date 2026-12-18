@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface ToggleSwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label?: string;
   description?: string;
+  ariaLabel?: string;
   id?: string;
   size?: 'xs' | 'sm';
   labelPosition?: 'left' | 'right';
@@ -15,10 +16,14 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
   onChange,
   label,
   description,
+  ariaLabel,
   id,
   size = 'sm',
   labelPosition = 'left',
 }) => {
+  const uid = useId();
+  const switchId = id ?? `switch-${uid}`;
+  const labelId = label ? `${switchId}-label` : undefined;
   const trackCls = size === 'xs' ? 'h-4 w-7' : 'h-5 w-9';
   const thumbCls = size === 'xs' ? 'h-3 w-3' : 'h-4 w-4';
   const shiftCls =
@@ -32,10 +37,12 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
 
   const switchEl = (
     <button
-      id={id}
+      id={switchId}
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-labelledby={labelId}
+      aria-label={!labelId ? ariaLabel : undefined}
       onClick={(e) => {
         e.stopPropagation();
         onChange(!checked);
@@ -43,13 +50,13 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
       style={
         checked
           ? {
-              backgroundColor: 'var(--accent, #fa5008)',
-              borderColor: 'var(--accent, #fa5008)',
+              backgroundColor: 'var(--accent, #c93900)',
+              borderColor: 'var(--accent, #c93900)',
             }
           : undefined
       }
-      className={`relative inline-flex shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fa5008] ${trackCls} ${
-        checked ? 'border-[#fa5008] bg-[#fa5008]' : 'border-[#d6d2c8] bg-[#e5e3dc]'
+      className={`relative inline-flex shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c93900] ${trackCls} ${
+        checked ? 'border-[#c93900] bg-[#c93900]' : 'border-[#d8d4ca] bg-[#f0ede5]'
       }`}
     >
       <span
@@ -60,22 +67,27 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
 
   const labelClass =
     size === 'xs'
-      ? 'text-[11px] font-normal text-[#6b6b6b]'
-      : 'text-xs font-medium text-[#52525b]';
+      ? 'text-xs font-normal text-[#57534e]'
+      : 'text-sm font-medium text-[#1f1f1f]';
 
   const textEl =
     label || description ? (
       <div className="min-w-0">
-        {label && <div className={labelClass}>{label}</div>}
+        {label && (
+          <div id={labelId} className={labelClass}>
+            {label}
+          </div>
+        )}
         {description && (
-          <div className="text-[11px] text-[#71717a] mt-0.5 leading-snug">{description}</div>
+          <div className="text-xs text-[#57534e] mt-1 leading-snug">{description}</div>
         )}
       </div>
     ) : null;
 
   return (
     <label
-      htmlFor={id}
+      htmlFor={switchId}
+      onClick={(e) => e.stopPropagation()}
       className={`flex items-center gap-2 cursor-pointer select-none ${
         textEl && labelPosition === 'left' ? 'justify-between w-full' : ''
       }`}

@@ -1,5 +1,5 @@
 import type { AssetRole, SvgAuditResult, SvgCheckItem } from '../types';
-import { normalizeHex } from './color';
+import { contrastRatio, normalizeHex } from './color';
 
 const PAINT_TAGS = new Set([
   'path',
@@ -210,11 +210,58 @@ export function auditSvg(svgText: string): SvgAuditResult {
   };
 }
 
+const UNSAFE_SVG_SELECTOR = 'script, foreignObject, iframe, object, embed, link, meta, base';
+const URI_ATTRS = new Set(['href', 'xlink:href', 'src', 'action', 'formaction', 'to', 'from', 'values']);
+
+function hasUnsafeUri(value: string): boolean {
+  const normalized = value.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+  return (
+    normalized.startsWith('javascript:') ||
+    normalized.startsWith('vbscript:') ||
+    normalized.startsWith('data:text/html')
+  );
+}
+
+/** Strips executable tags, inline event handlers, and javascript: URIs from an SVG DOM tree. */
+export function stripUnsafeSvgNodes(svgEl: Element): void {
+  svgEl.querySelectorAll(UNSAFE_SVG_SELECTOR).forEach((el) => el.remove());
+
+  const elements: Element[] = [svgEl, ...Array.from(svgEl.querySelectorAll('*'))];
+  for (const el of elements) {
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if (URI_ATTRS.has(name) && hasUnsafeUri(attr.value)) {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if (name === 'style' && /expression\s*\(|javascript\s*:/i.test(attr.value)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+}
+
+/** Sanitizes untrusted SVG markup at ingress without altering valid vector geometry or audit checks. */
+export function sanitizeSvgSecurity(svgText: string): string {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgText, 'image/svg+xml');
+  const parserError = doc.querySelector('parsererror');
+  const svgEl = doc.documentElement as unknown as SVGSVGElement;
+  if (parserError || !svgEl || svgEl.tagName.toLowerCase() !== 'svg') return svgText;
+  stripUnsafeSvgNodes(svgEl);
+  return new XMLSerializer().serializeToString(svgEl);
+}
+
 export function sanitizeSvgForExport(svgText: string): string {
   const parser = new DOMParser();
   const doc = parser.parseFromString(svgText, 'image/svg+xml');
   const svgEl = doc.documentElement as unknown as SVGSVGElement;
   if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') return svgText;
+  stripUnsafeSvgNodes(svgEl);
   const { viewBox } = getSvgDimensions(svgEl);
   svgEl.setAttribute('viewBox', viewBox);
   svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -375,27 +422,21 @@ function bboxContainsCenter(outer: BBox, inner: BBox): boolean {
   );
 }
 
-/**
- * Recolors a logo SVG into a target monochrome/brand ink color while preserving
- * multi-color layered silhouettes (badges, emblems, rings, stroke marks, cutouts).
- * - If `backdropHex` is passed (for PDF vector embedding or solid backgrounds),
- *   contrasting inner cutout shapes are painted with `backdropHex` (no <mask>,
- *   100% compatible with svg2pdf.js).
- * - If `backdropHex` is omitted (transparent SVG/PNG), an SVG <mask> punches out
- *   overlapping contrasting shapes so the background shows through.
- */
-export function recolorSvg(svgText: string, hex: string, backdropHex?: string): string {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(svgText, 'image/svg+xml');
-  const svgEl = doc.documentElement as unknown as SVGSVGElement;
-  if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') return svgText;
+interface SvgPaintLayerInfo {
+  paintedEls: Element[];
+  origFills: string[];
+  origStrokes: string[];
+  effectiveInks: string[];
+  depths: number[];
+}
 
-  const { viewBox } = getSvgDimensions(svgEl);
-  svgEl.setAttribute('viewBox', viewBox);
-  svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+export interface SvgColorLayers {
+  allColors: string[];
+  topLevelColors: string[];
+}
 
+function computeSvgPaintLayers(svgEl: SVGSVGElement): SvgPaintLayerInfo {
   const classRules = parseCssRules(svgEl);
-
   const paintedEls = Array.from(svgEl.querySelectorAll('*')).filter((el) =>
     PAINT_TAGS.has(el.tagName.toLowerCase()),
   );
@@ -437,6 +478,79 @@ export function recolorSvg(svgText: string, hex: string, backdropHex?: string): 
       }
     }
   }
+
+  return { paintedEls, origFills, origStrokes, effectiveInks, depths };
+}
+
+/**
+ * Extracts all effective ink colors and outermost (depth-0) colors of an SVG
+ * so contrast checks on multi-color seals/lockups never depend on DOM color order.
+ */
+export function analyzeSvgColorLayers(svgText: string): SvgColorLayers {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgText, 'image/svg+xml');
+  const svgEl = doc.documentElement as unknown as SVGSVGElement;
+  if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') {
+    return { allColors: [], topLevelColors: [] };
+  }
+  stripUnsafeSvgNodes(svgEl);
+  const { viewBox } = getSvgDimensions(svgEl);
+  svgEl.setAttribute('viewBox', viewBox);
+
+  const { effectiveInks, depths } = computeSvgPaintLayers(svgEl);
+  const allSet = new Set<string>();
+  const topSet = new Set<string>();
+  for (let i = 0; i < effectiveInks.length; i++) {
+    const hex = effectiveInks[i];
+    if (!hex || hex === 'none') continue;
+    allSet.add(hex);
+    if (depths[i] === 0) topSet.add(hex);
+  }
+  return {
+    allColors: Array.from(allSet),
+    topLevelColors: Array.from(topSet),
+  };
+}
+
+/**
+ * Evaluates legibility of an original multi-color SVG on `bgHex`:
+ * - Single-color artwork uses that color's contrast.
+ * - Enclosed cutouts/seals (1 top-level container color) use the best contrast across layers.
+ * - Multi-part side-by-side lockups require every top-level color to remain visible (>= 1.35:1).
+ */
+export function computeOriginalContrastRatio(layers: SvgColorLayers, bgHex: string): number {
+  if (layers.allColors.length === 0) return contrastRatio('#18181B', bgHex);
+  if (layers.allColors.length === 1) return contrastRatio(layers.allColors[0], bgHex);
+
+  const maxAll = Math.max(...layers.allColors.map((c) => contrastRatio(c, bgHex)));
+  if (layers.topLevelColors.length >= 2) {
+    const minTop = Math.min(...layers.topLevelColors.map((c) => contrastRatio(c, bgHex)));
+    if (minTop < 1.35) return minTop;
+  }
+  return maxAll;
+}
+
+/**
+ * Recolors a logo SVG into a target monochrome/brand ink color while preserving
+ * multi-color layered silhouettes (badges, emblems, rings, stroke marks, cutouts).
+ * - If `backdropHex` is passed (for PDF vector embedding or solid backgrounds),
+ *   contrasting inner cutout shapes are painted with `backdropHex` (no <mask>,
+ *   100% compatible with svg2pdf.js).
+ * - If `backdropHex` is omitted (transparent SVG/PNG), an SVG <mask> punches out
+ *   overlapping contrasting shapes so the background shows through.
+ */
+export function recolorSvg(svgText: string, hex: string, backdropHex?: string): string {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgText, 'image/svg+xml');
+  const svgEl = doc.documentElement as unknown as SVGSVGElement;
+  if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') return svgText;
+  stripUnsafeSvgNodes(svgEl);
+
+  const { viewBox } = getSvgDimensions(svgEl);
+  svgEl.setAttribute('viewBox', viewBox);
+  svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+  const { paintedEls, origFills, origStrokes, depths } = computeSvgPaintLayers(svgEl);
 
   for (const styleEl of Array.from(svgEl.querySelectorAll('style'))) {
     styleEl.remove();

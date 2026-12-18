@@ -13,7 +13,13 @@ import { svgToEps } from './epsExporter';
 import { collectUsedFontFilesForZip } from './fontLoader';
 import { buildBrandGuidePdf, svgToVectorPdfBlob } from './pdfGuide';
 import { buildIcoFromSvg, renderSvgToRasterBlob } from './rasterAndIco';
-import { recolorSvg, sanitizeSvgForExport } from './svgEngine';
+import {
+  analyzeSvgColorLayers,
+  computeOriginalContrastRatio,
+  recolorSvg,
+  sanitizeSvgForExport,
+} from './svgEngine';
+import { layoutFromExportConfig, resolveBgSwatches, resolveLogoInks } from './zipLayout';
 
 export interface ZipBuildInput {
   brandName: string;
@@ -30,60 +36,41 @@ export interface ZipBuildInput {
   onProgress?: (pct: number, label: string) => void;
 }
 
-function slugify(str: string): string {
-  return (
-    str
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'brand'
-  );
-}
-
-function ensureUniqueLabel(base: string, seen: Set<string>): string {
-  let candidate = base;
-  let n = 2;
-  while (seen.has(candidate)) {
-    candidate = `${base}-${n++}`;
+async function isDuplicateBlob(blob: Blob, seenBySize: Map<number, Uint8Array[]>): Promise<boolean> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const existing = seenBySize.get(buf.byteLength);
+  if (existing) {
+    for (const prev of existing) {
+      let equal = true;
+      for (let i = 0; i < buf.byteLength; i++) {
+        if (prev[i] !== buf[i]) {
+          equal = false;
+          break;
+        }
+      }
+      if (equal) return true;
+    }
+    existing.push(buf);
+  } else {
+    seenBySize.set(buf.byteLength, [buf]);
   }
-  seen.add(candidate);
-  return candidate;
+  return false;
 }
 
 export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
   const zip = new JSZip();
-  const slug = slugify(input.brandName);
   const { exportConfig, assets, colors } = input;
+  const layout = layoutFromExportConfig(input.brandName, assets, exportConfig);
+  const slug = layout.brandSlug;
+
   const customCmyk = new Map<string, CmykValues>();
   for (const c of colors) {
     customCmyk.set(c.hex, c.cmykMode === 'manual' ? c.cmyk : hexToCmyk(c.hex));
   }
 
-  const seenInkLabels = new Set<string>();
-  const logoInks: Array<{ id: string; label: string; hex: string | null }> = [];
-  if (input.keepOriginal) {
-    logoInks.push({ id: 'orig', label: ensureUniqueLabel('original', seenInkLabels), hex: null });
-  }
-  for (const c of colors) {
-    if (c.useAsLogo) {
-      logoInks.push({ id: c.id, label: ensureUniqueLabel(slugify(c.name), seenInkLabels), hex: c.hex });
-    }
-  }
-  if (input.bwEditions) {
-    logoInks.push({ id: 'bw-black', label: ensureUniqueLabel('black', seenInkLabels), hex: '#000000' });
-    logoInks.push({ id: 'bw-white', label: ensureUniqueLabel('white', seenInkLabels), hex: '#FFFFFF' });
-  }
-
-  const seenBgLabels = new Set<string>(['white']);
-  const seenBgHexes = new Set<string>(['#FFFFFF']);
-  const allBgs: Array<{ label: string; hex: string }> = [{ label: 'white', hex: '#FFFFFF' }];
-  for (const c of colors) {
-    if (!c.useAsBackground) continue;
-    const up = c.hex.toUpperCase();
-    if (seenBgHexes.has(up)) continue;
-    seenBgHexes.add(up);
-    allBgs.push({ label: ensureUniqueLabel(slugify(c.name), seenBgLabels), hex: up });
-  }
+  const logoInks = resolveLogoInks(colors, input.keepOriginal, input.bwEditions);
+  const allBgs = resolveBgSwatches(colors);
+  const seenJpgBySize = new Map<number, Uint8Array[]>();
 
   const totalSteps = Math.max(1, assets.length * logoInks.length + 4);
   let done = 0;
@@ -92,17 +79,17 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
     input.onProgress?.(Math.min(98, Math.round((done / totalSteps) * 100)), label);
   };
 
-  for (let idx = 0; idx < assets.length; idx++) {
-    const asset = assets[idx];
-    const folderPrefix = `${String(idx + 1).padStart(2, '0')}_${asset.role}`;
-    const root = zip.folder(folderPrefix)!;
+  for (const { asset, assetSlug, folderName } of layout.assetEntries) {
+    const root = zip.folder(folderName)!;
+    const origLayers = analyzeSvgColorLayers(asset.svgContent);
+    let jpgDir: JSZip | null = null;
 
     for (const ink of logoInks) {
-      bump(`${asset.role} · ${ink.label}`);
+      bump(`${assetSlug} · ${ink.label}`);
       const svgStr = ink.hex
         ? recolorSvg(asset.svgContent, ink.hex)
         : sanitizeSvgForExport(asset.svgContent);
-      const baseName = `${slug}-${asset.role}-${ink.label}`;
+      const baseName = `${slug}-${assetSlug}-${ink.label}`;
 
       if (exportConfig.digital.enabled) {
         const dig = root.folder('01_RGB_Digital')!;
@@ -122,10 +109,10 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
           webpDir.file(`${baseName}-1024w.webp`, blob);
         }
         if (exportConfig.digital.jpg) {
-          const jpgDir = dig.folder('04_JPG')!;
           for (const bg of allBgs) {
-            const inkHex = ink.hex ?? (asset.audit.colors[0] || '#18181B');
-            const ratio = contrastRatio(inkHex, bg.hex);
+            const ratio = ink.hex
+              ? contrastRatio(ink.hex, bg.hex)
+              : computeOriginalContrastRatio(origLayers, bg.hex);
             if (ratio < 1.35) continue;
             const pairKey = `${ink.id}__${bg.hex}`;
             const override = exportConfig.digital.manualJpgOverrides?.[pairKey];
@@ -140,6 +127,8 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
                 background: bg.hex,
                 marginPct: exportConfig.digital.jpgMarginPct,
               });
+              if (await isDuplicateBlob(blob, seenJpgBySize)) continue;
+              if (!jpgDir) jpgDir = dig.folder('04_JPG')!;
               jpgDir.file(`${baseName}-on-${bg.label}-${w}w.jpg`, blob);
             }
           }
@@ -172,7 +161,13 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
   }
 
   // Icons & Avatars
-  if (exportConfig.icons.enabled && assets.length > 0) {
+  if (
+    exportConfig.icons.enabled &&
+    assets.length > 0 &&
+    layout.faviconFolder &&
+    layout.appIconFolder &&
+    layout.avatarFolder
+  ) {
     bump('Icons & Avatars');
     const iconSrc =
       (exportConfig.icons.sourceAssetId !== 'auto'
@@ -180,7 +175,7 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
         : assets.find((a) => a.role === 'mark') ?? assets[0]) ?? assets[0];
 
     const favSvg = recolorSvg(iconSrc.svgContent, exportConfig.icons.faviconColor);
-    const favDir = zip.folder('03_Favicon')!;
+    const favDir = zip.folder(layout.faviconFolder)!;
     favDir.file('favicon.svg', favSvg);
     favDir.file(
       'favicon-96.png',
@@ -205,7 +200,7 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
       `<link rel="icon" type="image/svg+xml" href="/favicon.svg" />\n<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />\n<link rel="shortcut icon" href="/favicon.ico" />\n<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />\n`,
     );
 
-    const appDir = zip.folder('04_App_Icon')!;
+    const appDir = zip.folder(layout.appIconFolder)!;
     const appSvgTransparent = recolorSvg(iconSrc.svgContent, exportConfig.icons.appIconColor);
     const appSvgSolid = recolorSvg(
       iconSrc.svgContent,
@@ -243,7 +238,7 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
       }),
     );
 
-    const avDir = zip.folder('05_Avatar')!;
+    const avDir = zip.folder(layout.avatarFolder)!;
     const avSvg = recolorSvg(
       iconSrc.svgContent,
       exportConfig.icons.avatarColor,
@@ -261,7 +256,7 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
   }
 
   // Brand Overview Board
-  if (exportConfig.bento.enabled) {
+  if (exportConfig.bento.enabled && layout.bentoFolder) {
     bump('Brand Board');
     const bentoBlob = await renderBentoBoardBlob({
       brandName: input.brandName,
@@ -275,14 +270,14 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
       mockups: exportConfig.bento.mockups,
       guideStyle: input.customizerGuide,
     });
-    zip.folder('06_Brand_Board')!.file(`${slug}-brand-board.png`, bentoBlob);
+    zip.folder(layout.bentoFolder)!.file(`${slug}-brand-board.png`, bentoBlob);
   }
 
   // Package Used Brand Fonts for easy client installation
   bump('Packaging Fonts');
   const fontAssets = await collectUsedFontFilesForZip(input.typography, exportConfig.guide.language);
   if (fontAssets.length > 0) {
-    const fontsDir = zip.folder('07_Fonts')!;
+    const fontsDir = zip.folder(layout.fontsFolder)!;
     for (const fa of fontAssets) {
       fontsDir.file(fa.path, fa.data);
     }
@@ -311,8 +306,9 @@ export async function buildFullZipPack(input: ZipBuildInput): Promise<Blob> {
       boardBlocks: exportConfig.bento.blocks,
       mockups: exportConfig.bento.mockups,
       customizer: input.customizerGuide,
+      exportConfig,
     });
-    zip.file(`${slug}-logo-guide-${exportConfig.guide.language}.pdf`, guideBlob);
+    zip.file(layout.guideFileName, guideBlob);
   }
 
   input.onProgress?.(100, 'Compressing ZIP...');

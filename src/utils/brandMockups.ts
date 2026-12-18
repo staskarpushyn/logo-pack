@@ -1,7 +1,12 @@
 import type { BrandColor, LogoAsset } from '../types';
 import { contrastRatio, relativeLuminance } from './color';
 import { loadSvgImage } from './rasterAndIco';
-import { recolorSvg, sanitizeSvgForExport } from './svgEngine';
+import {
+  analyzeSvgColorLayers,
+  computeOriginalContrastRatio,
+  recolorSvg,
+  sanitizeSvgForExport,
+} from './svgEngine';
 
 export type MockupKind = 'tote' | 'bottle' | 'cards' | 'folder' | 'hoodie';
 
@@ -30,9 +35,13 @@ export function resolveThreeMockupSurfaces(
   const explicitAsset =
     preferredAssetId !== 'auto' ? assets.find((a) => a.id === preferredAssetId) : undefined;
   const primary = explicitAsset ?? assets.find((a) => a.role === 'primary') ?? assets[0];
-  const darkLogo = explicitAsset ?? assets.find((a) => a.role === 'primary_dark');
+  const darkLogoCandidate = explicitAsset
+    ? explicitAsset.role === 'primary_dark'
+      ? explicitAsset
+      : undefined
+    : assets.find((a) => a.role === 'primary_dark');
 
-  const sorted = [...colors].sort(
+  const sorted = colors.toSorted(
     (a, b) => relativeLuminance(a.hex) - relativeLuminance(b.hex),
   );
   const darkSwatch = sorted[0] ?? { name: 'Onyx', hex: '#242424' };
@@ -58,7 +67,7 @@ export function resolveThreeMockupSurfaces(
       : { name: 'Accent', hex: '#FA5008' });
 
   const accentInk =
-    contrastRatio('#1F1F1F', accentSwatch.hex) >= contrastRatio('#FFFFFF', accentSwatch.hex)
+    contrastRatio(darkSurface.hex, accentSwatch.hex) >= contrastRatio('#FFFFFF', accentSwatch.hex)
       ? darkSurface.hex
       : '#FFFFFF';
   const accentInkLabel =
@@ -68,12 +77,49 @@ export function resolveThreeMockupSurfaces(
         : 'White logo'
       : `${darkSurface.name} logo`;
 
+  // Ensure light mockup always has >= 2.5:1 contrast even if user selected primary_dark / white asset
+  let lightSvg = '';
+  let lightSubtitle = locale === 'ua' ? 'Оригінал на світлому' : 'Light-background original';
+  if (primary) {
+    const lightLayers = analyzeSvgColorLayers(primary.svgContent);
+    const lightRatio = computeOriginalContrastRatio(lightLayers, lightSurface.hex);
+    if (lightRatio >= 2.5) {
+      lightSvg = sanitizeSvgForExport(primary.svgContent);
+    } else {
+      lightSvg = recolorSvg(primary.svgContent, darkSurface.hex, lightSurface.hex);
+      lightSubtitle = locale === 'ua' ? `${darkSurface.name} логотип` : `${darkSurface.name} logo`;
+    }
+  }
+
+  // Ensure dark mockup ALWAYS has sufficient (>= 3:1) contrast regardless of primary_dark presence
+  let darkSvg = '';
+  let usedDarkOriginal = false;
+  if (darkLogoCandidate) {
+    const darkLayers = analyzeSvgColorLayers(darkLogoCandidate.svgContent);
+    const darkRatio = computeOriginalContrastRatio(darkLayers, darkSurface.hex);
+    if (darkRatio >= 3) {
+      darkSvg = sanitizeSvgForExport(darkLogoCandidate.svgContent);
+      usedDarkOriginal = true;
+    }
+  }
+  if (!darkSvg && primary) {
+    const fallbackDarkSource = darkLogoCandidate ?? primary;
+    darkSvg = recolorSvg(fallbackDarkSource.svgContent, '#FFFFFF', darkSurface.hex);
+  }
+  const darkSubtitle = usedDarkOriginal
+    ? locale === 'ua'
+      ? 'Версія для темного фону'
+      : 'Dark-background original'
+    : locale === 'ua'
+      ? 'Білий логотип'
+      : 'White logo';
+
   return [
     {
       surfaceName: lightSurface.name,
       surfaceHex: lightSurface.hex,
-      subtitle: locale === 'ua' ? 'Оригінал на світлому' : 'Light-background original',
-      svgText: primary ? sanitizeSvgForExport(primary.svgContent) : '',
+      subtitle: lightSubtitle,
+      svgText: lightSvg,
     },
     {
       surfaceName: accentSwatch.name,
@@ -84,12 +130,8 @@ export function resolveThreeMockupSurfaces(
     {
       surfaceName: darkSurface.name,
       surfaceHex: darkSurface.hex,
-      subtitle: locale === 'ua' ? 'Версія для темного фону' : 'Dark-background original',
-      svgText: darkLogo
-        ? sanitizeSvgForExport(darkLogo.svgContent)
-        : primary
-          ? recolorSvg(primary.svgContent, '#FFFFFF', darkSurface.hex)
-          : '',
+      subtitle: darkSubtitle,
+      svgText: darkSvg,
     },
   ];
 }

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -51,27 +51,33 @@ const SliderControl: React.FC<{
   unit?: string;
   hint?: string;
   onChange: (v: number) => void;
-}> = ({ label, value, min, max, step = 1, unit = '', hint, onChange }) => (
-  <div className="space-y-1">
-    <div className="flex items-center justify-between text-[11px]">
-      <span className="text-[#52525b] font-medium">{label}</span>
-      <span className="font-mono text-[#1f1f1f] bg-[#f8f6f1] border border-[#e5e3dc] rounded px-1.5 py-0.5 text-[10px]">
-        {value}
-        {unit}
-      </span>
+}> = ({ label, value, min, max, step = 1, unit = '', hint, onChange }) => {
+  const inputId = useId();
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-[11px]">
+        <label htmlFor={inputId} className="text-[#52525b] font-medium">
+          {label}
+        </label>
+        <span className="font-mono text-[#1f1f1f] bg-[#f8f6f1] border border-[#d8d4ca] rounded px-1.5 py-0.5 text-[10px]">
+          {value}
+          {unit}
+        </span>
+      </div>
+      <input
+        id={inputId}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full h-1.5 accent-[#c93900] cursor-pointer"
+      />
+      {hint && <div className="text-[10px] text-[#8e8e8e] leading-snug">{hint}</div>}
     </div>
-    <input
-      type="range"
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="w-full h-1.5 accent-[#fa5008] cursor-pointer"
-    />
-    {hint && <div className="text-[10px] text-[#8e8e8e] leading-snug">{hint}</div>}
-  </div>
-);
+  );
+};
 
 const ColorControl: React.FC<{
   label: string;
@@ -80,7 +86,7 @@ const ColorControl: React.FC<{
 }> = ({ label, value, onChange }) => (
   <div className="flex items-center justify-between gap-2 text-[11px]">
     <span className="text-[#52525b] truncate">{label}</span>
-    <label className="inline-flex items-center gap-1.5 rounded-md border border-[#e5e3dc] bg-[#f8f6f1] px-1.5 py-1 cursor-pointer">
+    <label className="inline-flex items-center gap-1.5 rounded-md border border-[#d8d4ca] bg-[#f8f6f1] px-1.5 py-1 cursor-pointer">
       <input
         type="color"
         value={value}
@@ -100,6 +106,7 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
   setConfig,
 }) => {
   const [tab, setTab] = useState<'ui' | 'guide'>('ui');
+  const [presetError, setPresetError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (!open) return null;
@@ -141,23 +148,31 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
   const importPreset = async (file: File | undefined) => {
     if (!file) return;
+    setPresetError('');
     try {
       const parsed = JSON.parse(await file.text()) as Partial<CustomizerConfig>;
+      if (!parsed || typeof parsed !== 'object' || (!parsed.ui && !parsed.guide)) {
+        throw new Error('Invalid preset shape');
+      }
       setConfig((prev) => ({
         ui: { ...prev.ui, ...(parsed.ui || {}) },
         guide: { ...prev.guide, ...(parsed.guide || {}) },
       }));
     } catch {
-      // Ignore invalid JSON
+      setPresetError(
+        locale === 'ua'
+          ? `Не вдалося імпортувати «${file.name}» — перевірте формат JSON-пресету.`
+          : `Could not import “${file.name}” — check the JSON preset format.`,
+      );
     }
   };
 
   return (
-    <aside className="fixed top-16 right-0 bottom-0 z-40 w-80 sm:w-96 border-l border-[#e5e3dc] bg-white shadow-2xl flex flex-col">
+    <aside className="fixed top-16 right-0 bottom-0 z-40 w-80 sm:w-96 border-l border-[#d8d4ca] bg-white shadow-2xl flex flex-col">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-[#eceae5] flex items-center justify-between bg-[#faf9f6]">
+      <div className="px-4 py-3 border-b border-[#f0ede5] flex items-center justify-between bg-[#faf9f6]">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#1f1f1f]">
-          <SlidersHorizontal className="h-4 w-4 text-[#fa5008]" />
+          <SlidersHorizontal className="h-4 w-4 text-[#c93900]" />
           <span>{locale === 'ua' ? 'Редактор дизайну й макету' : 'Visual Builder'}</span>
         </div>
         <div className="flex items-center gap-1">
@@ -165,7 +180,8 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
             type="button"
             onClick={exportPreset}
             title="Export JSON preset"
-            className="rounded-md p-1.5 text-[#6b6b6b] hover:bg-[#eceae5] hover:text-[#1f1f1f]"
+            aria-label={locale === 'ua' ? 'Експортувати JSON-пресет' : 'Export JSON preset'}
+            className="rounded-md p-1.5 text-[#57534e] hover:bg-[#f0ede5] hover:text-[#1f1f1f]"
           >
             <Download className="h-3.5 w-3.5" />
           </button>
@@ -173,29 +189,35 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
             type="button"
             onClick={() => fileRef.current?.click()}
             title="Import JSON preset"
-            className="rounded-md p-1.5 text-[#6b6b6b] hover:bg-[#eceae5] hover:text-[#1f1f1f]"
+            aria-label={locale === 'ua' ? 'Імпортувати JSON-пресет' : 'Import JSON preset'}
+            className="rounded-md p-1.5 text-[#57534e] hover:bg-[#f0ede5] hover:text-[#1f1f1f]"
           >
             <Upload className="h-3.5 w-3.5" />
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json"
-              className="hidden"
-              onChange={(e) => importPreset(e.target.files?.[0])}
-            />
           </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={(e) => {
+              importPreset(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
           <button
             type="button"
             onClick={() => setConfig(DEFAULT_CUSTOMIZER_CONFIG)}
             title="Reset defaults"
-            className="rounded-md p-1.5 text-[#6b6b6b] hover:bg-[#eceae5] hover:text-[#1f1f1f]"
+            aria-label={locale === 'ua' ? 'Скинути налаштування за замовчуванням' : 'Reset defaults'}
+            className="rounded-md p-1.5 text-[#57534e] hover:bg-[#f0ede5] hover:text-[#1f1f1f]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1.5 text-[#6b6b6b] hover:bg-[#eceae5] hover:text-[#1f1f1f]"
+            aria-label={locale === 'ua' ? 'Закрити редактор дизайну' : 'Close visual builder'}
+            className="rounded-md p-1.5 text-[#57534e] hover:bg-[#f0ede5] hover:text-[#1f1f1f]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -203,13 +225,13 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
       </div>
 
       {/* Mode Tabs */}
-      <div className="p-2.5 border-b border-[#eceae5]">
-        <div className="grid grid-cols-2 rounded-lg bg-[#eceae5]/70 p-1 text-xs font-medium">
+      <div className="p-2.5 border-b border-[#f0ede5]">
+        <div className="grid grid-cols-2 rounded-lg bg-[#f0ede5]/70 p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => setTab('ui')}
             className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
-              tab === 'ui' ? 'bg-white text-[#1f1f1f] shadow-2xs' : 'text-[#6b6b6b]'
+              tab === 'ui' ? 'bg-white text-[#1f1f1f] shadow-2xs' : 'text-[#57534e]'
             }`}
           >
             <Monitor className="h-3.5 w-3.5" />
@@ -219,7 +241,7 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
             type="button"
             onClick={() => setTab('guide')}
             className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
-              tab === 'guide' ? 'bg-white text-[#1f1f1f] shadow-2xs' : 'text-[#6b6b6b]'
+              tab === 'guide' ? 'bg-white text-[#1f1f1f] shadow-2xs' : 'text-[#57534e]'
             }`}
           >
             <FileText className="h-3.5 w-3.5" />
@@ -230,14 +252,22 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
       {/* Scrollable Sliders, Toggles & Color Pickers */}
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        {presetError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800"
+          >
+            {presetError}
+          </div>
+        )}
         {tab === 'ui' ? (
           <>
             {/* Structure / Visibility Toggles */}
             <div className="space-y-2.5">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#6b6b6b]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#57534e]">
                 {locale === 'ua' ? 'Блоки інтерфейсу' : 'UI Blocks'}
               </div>
-              <div className="rounded-xl border border-[#e5e3dc] p-3 space-y-2.5">
+              <div className="rounded-xl border border-[#d8d4ca] p-3 space-y-2.5">
                 <ToggleSwitch
                   size="xs"
                   labelPosition="right"
@@ -278,10 +308,10 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
             {/* Sizes & Spacing Sliders */}
             <div className="space-y-3">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#6b6b6b]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#57534e]">
                 {locale === 'ua' ? 'Розміри та відступи' : 'Dimensions & Spacing'}
               </div>
-              <div className="rounded-xl border border-[#e5e3dc] p-3 space-y-3">
+              <div className="rounded-xl border border-[#d8d4ca] p-3 space-y-3">
                 <SliderControl
                   label={locale === 'ua' ? 'Ширина контейнера' : 'Container Max Width'}
                   value={config.ui.containerMaxWidth}
@@ -352,10 +382,10 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
             {/* Typography Scale */}
             <div className="space-y-3">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#6b6b6b]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#57534e]">
                 {locale === 'ua' ? 'Розмір тексту і кнопок' : 'Typography & Controls'}
               </div>
-              <div className="rounded-xl border border-[#e5e3dc] p-3 space-y-3">
+              <div className="rounded-xl border border-[#d8d4ca] p-3 space-y-3">
                 <SliderControl
                   label={locale === 'ua' ? 'Розмір основного тексту' : 'Base Text Size'}
                   value={config.ui.bodyFontSize}
@@ -385,10 +415,10 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
             {/* UI Colors */}
             <div className="space-y-2.5">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#6b6b6b]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#57534e]">
                 {locale === 'ua' ? 'Кольори блоків і тексту' : 'Block & Text Colors'}
               </div>
-              <div className="rounded-xl border border-[#e5e3dc] p-3 space-y-2">
+              <div className="rounded-xl border border-[#d8d4ca] p-3 space-y-2">
                 <ColorControl
                   label={locale === 'ua' ? 'Фон сторінки' : 'Page Background'}
                   value={config.ui.canvasBg}
@@ -431,10 +461,10 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
           <>
             {/* PDF & Bento Structure / Reorder / Enable */}
             <div className="space-y-2.5">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#6b6b6b]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#57534e]">
                 {locale === 'ua' ? 'Структура і порядок сторінок PDF' : 'PDF Structure & Order'}
               </div>
-              <div className="rounded-xl border border-[#e5e3dc] divide-y divide-[#eceae5]">
+              <div className="rounded-xl border border-[#d8d4ca] divide-y divide-[#f0ede5]">
                 {config.guide.sections.map((sec, idx) => (
                   <div
                     key={sec.id}
@@ -451,16 +481,18 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                       <button
                         type="button"
                         disabled={idx === 0}
+                        aria-label={`${SECTION_LABELS[sec.id][locale]} — ${locale === 'ua' ? 'перемістити вгору' : 'move up'}`}
                         onClick={() => moveSection(idx, -1)}
-                        className="rounded p-1 text-[#6b6b6b] hover:bg-[#f8f6f1] disabled:opacity-30"
+                        className="rounded p-1 text-[#57534e] hover:bg-[#f8f6f1] disabled:opacity-30"
                       >
                         <ArrowUp className="h-3 w-3" />
                       </button>
                       <button
                         type="button"
                         disabled={idx === config.guide.sections.length - 1}
+                        aria-label={`${SECTION_LABELS[sec.id][locale]} — ${locale === 'ua' ? 'перемістити вниз' : 'move down'}`}
                         onClick={() => moveSection(idx, 1)}
-                        className="rounded p-1 text-[#6b6b6b] hover:bg-[#f8f6f1] disabled:opacity-30"
+                        className="rounded p-1 text-[#57534e] hover:bg-[#f8f6f1] disabled:opacity-30"
                       >
                         <ArrowDown className="h-3 w-3" />
                       </button>
@@ -472,10 +504,10 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
             {/* PDF & Brand Board Dimensions */}
             <div className="space-y-3">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#6b6b6b]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#57534e]">
                 {locale === 'ua' ? 'Розміри та відступи PDF / Дошки' : 'PDF & Board Dimensions'}
               </div>
-              <div className="rounded-xl border border-[#e5e3dc] p-3 space-y-3">
+              <div className="rounded-xl border border-[#d8d4ca] p-3 space-y-3">
                 <SliderControl
                   label={locale === 'ua' ? 'Поля сторінки PDF' : 'PDF Page Margin'}
                   value={config.guide.pageMargin}
@@ -562,10 +594,10 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
             {/* PDF & Board Colors */}
             <div className="space-y-2.5">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#6b6b6b]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#57534e]">
                 {locale === 'ua' ? 'Кольори сторінок та тексту' : 'PDF & Board Colors'}
               </div>
-              <div className="rounded-xl border border-[#e5e3dc] p-3 space-y-2">
+              <div className="rounded-xl border border-[#d8d4ca] p-3 space-y-2">
                 <ColorControl
                   label={locale === 'ua' ? 'Фон обкладинки' : 'Cover Background'}
                   value={config.guide.coverBg}

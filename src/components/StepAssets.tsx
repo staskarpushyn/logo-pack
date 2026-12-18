@@ -20,6 +20,7 @@ import type { AssetRole, Locale, LogoAsset, SvgCheckItem } from '../types';
 import { COPY } from '../i18n';
 import { auditSvg, guessRoleFromFilename } from '../utils/svgEngine';
 import { importVectorFile } from '../utils/vectorImport';
+import { Modal } from './Modal';
 
 interface StepAssetsProps {
   locale: Locale;
@@ -165,22 +166,23 @@ const RoleDropdown: React.FC<{
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={locale === 'ua' ? 'Роль файлу логотипу' : 'Logo asset role'}
         className={`w-full h-10 rounded-lg border px-3 text-left text-xs font-medium flex items-center justify-between gap-2 transition ${
           open
-            ? 'border-[#fa5008] bg-white ring-2 ring-[#fa5008]/20 text-[#1f1f1f]'
-            : 'border-[#d6d2c8] bg-white text-[#1f1f1f] hover:border-[#fa5008]/70'
+            ? 'border-[#c93900] bg-white ring-2 ring-[#c93900]/20 text-[#1f1f1f]'
+            : 'border-[#d8d4ca] bg-white text-[#1f1f1f] hover:border-[#c93900]'
         }`}
       >
         <span className="truncate">{t.roles[value]}</span>
         <ChevronDown
-          className={`h-4 w-4 text-[#6b6b6b] shrink-0 transition-transform ${open ? 'rotate-180 text-[#fa5008]' : ''}`}
+          className={`h-4 w-4 text-[#57534e] shrink-0 transition-transform ${open ? 'rotate-180 text-[#c93900]' : ''}`}
         />
       </button>
 
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 top-11 z-30 w-full min-w-72 rounded-xl border border-[#e5e3dc] bg-white p-1.5 shadow-xl space-y-0.5 max-h-72 overflow-y-auto"
+          className="absolute left-0 top-11 z-30 w-full min-w-72 rounded-xl border border-[#d8d4ca] bg-white p-2 shadow-xl space-y-1 max-h-72 overflow-y-auto"
         >
           {ROLES.map((r) => {
             const active = r === value;
@@ -194,21 +196,21 @@ const RoleDropdown: React.FC<{
                   onChange(r);
                   setOpen(false);
                 }}
-                className={`w-full rounded-lg px-2.5 py-2 text-left flex items-start justify-between gap-2 transition ${
+                className={`w-full rounded-lg px-3 py-2 text-left flex items-start justify-between gap-2 transition ${
                   active
-                    ? 'bg-[#fa5008]/10 text-[#1f1f1f]'
-                    : 'hover:bg-[#f8f6f1] text-[#1f1f1f]'
+                    ? 'bg-[#c93900]/10 text-[#1f1f1f]'
+                    : 'hover:bg-[#f0ede5] text-[#1f1f1f]'
                 }`}
               >
                 <div className="min-w-0">
-                  <div className={`text-xs font-semibold ${active ? 'text-[#fa5008]' : ''}`}>
+                  <div className={`text-xs font-semibold ${active ? 'text-[#c93900]' : ''}`}>
                     {t.roles[r]}
                   </div>
-                  <div className="text-[10px] text-[#6b6b6b] leading-snug">
+                  <div className="text-xs text-[#57534e] leading-snug">
                     {ROLE_DESCRIPTIONS[r][locale]}
                   </div>
                 </div>
-                {active && <Check className="h-3.5 w-3.5 text-[#fa5008] shrink-0 mt-0.5" />}
+                {active && <Check className="h-4 w-4 text-[#c93900] shrink-0 mt-1" />}
               </button>
             );
           })}
@@ -324,7 +326,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
             </>
           )}
         </h1>
-        <p className="mt-1.5 text-sm text-[#6b6b6b]">
+        <p className="mt-2 text-base text-[#57534e]">
           {locale === 'ua'
             ? 'Заповніть деталі бренду та додайте чисті векторні файли у форматі SVG, EPS або PDF.'
             : 'Enter brand details and upload clean SVG, vector EPS, or single-page PDF logo files.'}
@@ -332,57 +334,63 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       </div>
 
       {/* Brand Details — 2 rows of 2 wide inputs for comfortable editing (Screenshot 1) */}
-      <section className="rounded-xl border border-[#e5e3dc]/80 bg-[hsl(40_16%_93%/0.4)] p-5 space-y-4">
-        <div className="text-[10px] uppercase tracking-widest font-semibold text-[#6b6b6b]">
+      <section className="rounded-xl border border-[#d8d4ca] bg-[#f0ede5] p-6 space-y-4">
+        <div className="text-xs uppercase tracking-widest font-semibold text-[#57534e]">
           {t.brandInfo}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-[#6b6b6b] mb-1.5">
+            <label htmlFor="brand-name-input" className="block text-xs font-medium text-[#57534e] mb-2">
               {t.brandName} *
             </label>
             <input
+              id="brand-name-input"
               type="text"
+              required
+              aria-required="true"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               placeholder={t.brandNamePlaceholder}
-              className="w-full h-11 rounded-lg border border-[#e5e3dc] bg-white px-3.5 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#6b6b6b]/65 focus:border-[#fa5008] focus:ring-1 focus:ring-[#fa5008]/30 focus:outline-none"
+              className="w-full h-11 rounded-lg border border-[#d8d4ca] bg-white px-4 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#57534e]/65 focus:border-[#c93900] focus:ring-1 focus:ring-[#c93900]/30 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#6b6b6b] mb-1.5">
+            <label htmlFor="brand-industry-input" className="block text-xs font-medium text-[#57534e] mb-2">
               {t.industry}
             </label>
             <input
+              id="brand-industry-input"
               type="text"
               value={industry}
               onChange={(e) => setIndustry(e.target.value)}
               placeholder={t.industryPlaceholder}
-              className="w-full h-11 rounded-lg border border-[#e5e3dc] bg-white px-3.5 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#6b6b6b]/65 focus:border-[#fa5008] focus:ring-1 focus:ring-[#fa5008]/30 focus:outline-none"
+              className="w-full h-11 rounded-lg border border-[#d8d4ca] bg-white px-4 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#57534e]/65 focus:border-[#c93900] focus:ring-1 focus:ring-[#c93900]/30 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#6b6b6b] mb-1.5">
+            <label htmlFor="brand-tagline-input" className="block text-xs font-medium text-[#57534e] mb-2">
               {t.tagline}
             </label>
             <input
+              id="brand-tagline-input"
               type="text"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               placeholder={t.taglinePlaceholder}
-              className="w-full h-11 rounded-lg border border-[#e5e3dc] bg-white px-3.5 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#6b6b6b]/65 focus:border-[#fa5008] focus:ring-1 focus:ring-[#fa5008]/30 focus:outline-none"
+              className="w-full h-11 rounded-lg border border-[#d8d4ca] bg-white px-4 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#57534e]/65 focus:border-[#c93900] focus:ring-1 focus:ring-[#c93900]/30 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#6b6b6b] mb-1.5">
+            <label htmlFor="brand-designed-by-input" className="block text-xs font-medium text-[#57534e] mb-2">
               {locale === 'ua' ? 'Автор / Студія (опц.)' : 'Designed by (optional)'}
             </label>
             <input
+              id="brand-designed-by-input"
               type="text"
               value={designedBy}
               onChange={(e) => setDesignedBy(e.target.value)}
               placeholder={locale === 'ua' ? 'напр. Олена / Studio K' : 'e.g. Studio K'}
-              className="w-full h-11 rounded-lg border border-[#e5e3dc] bg-white px-3.5 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#6b6b6b]/65 focus:border-[#fa5008] focus:ring-1 focus:ring-[#fa5008]/30 focus:outline-none"
+              className="w-full h-11 rounded-lg border border-[#d8d4ca] bg-white px-4 text-sm text-[#1f1f1f] shadow-2xs placeholder:text-[#57534e]/65 focus:border-[#c93900] focus:ring-1 focus:ring-[#c93900]/30 focus:outline-none"
             />
           </div>
         </div>
@@ -409,10 +417,10 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
           handleFiles(e.dataTransfer.files);
         }}
         onClick={() => fileRef.current?.click()}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-9 text-center transition focus-visible:outline-2 focus-visible:outline-[#fa5008] ${
+        className={`cursor-pointer rounded-2xl border-2 border-dashed p-9 text-center transition focus-visible:outline-2 focus-visible:outline-[#c93900] ${
           isDraggingUpload
-            ? 'border-[#fa5008] bg-[#fa5008]/[0.07]'
-            : 'border-[#d6d2c8] bg-[hsl(40_16%_93%/0.4)] hover:border-[#fa5008] hover:bg-white'
+            ? 'border-[#c93900] bg-[#c93900]/[0.07]'
+            : 'border-[#d8d4ca] bg-[#f0ede5] hover:border-[#c93900] hover:bg-white'
         }`}
       >
         <input
@@ -426,16 +434,16 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
             e.target.value = '';
           }}
         />
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#e5e3dc] bg-white text-[#6b6b6b] shadow-2xs">
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#d8d4ca] bg-white text-[#57534e] shadow-2xs">
           <Upload className="h-5 w-5" />
         </div>
         <p className="font-display text-base font-semibold text-[#1f1f1f]">{t.uploadTitle}</p>
-        <p className="mt-1 text-xs text-[#6b6b6b] font-mono">{t.uploadHint}</p>
-        <div className="mt-3.5 flex items-center justify-center gap-2">
+        <p className="mt-1 text-xs text-[#57534e] font-mono">{t.uploadHint}</p>
+        <div className="mt-4 flex items-center justify-center gap-2">
           {(['SVG', 'EPS', 'PDF'] as const).map((ext) => (
             <span
               key={ext}
-              className="rounded-md border border-[#e5e3dc] bg-white px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#6b6b6b]"
+              className="rounded-lg border border-[#d8d4ca] bg-white px-3 py-0.5 text-xs font-mono font-semibold text-[#57534e]"
             >
               {ext}
             </span>
@@ -444,11 +452,11 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       </section>
 
       {/* Quiet vector preparation note & examples modal trigger — low visual weight */}
-      <div className="rounded-xl border border-[#e5e3dc] bg-[#faf9f6] px-4 py-2.5 flex items-center justify-between gap-3 text-[11px] text-[#6b6b6b]">
+      <div className="rounded-xl border border-[#d8d4ca] bg-[#f0ede5] px-4 py-3 flex items-center justify-between gap-3 text-xs text-[#57534e]">
         <div className="flex items-start gap-2 min-w-0">
-          <Info className="h-3.5 w-3.5 text-[#8e8e8e] shrink-0 mt-0.5" />
+          <Info className="h-4 w-4 text-[#57534e] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <span className="font-medium text-[#52525b]">
+            <span className="font-medium text-[#1f1f1f]">
               {locale === 'ua' ? 'Вимоги до файлів: ' : 'File prep: '}
             </span>
             {locale === 'ua'
@@ -459,9 +467,9 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
         <button
           type="button"
           onClick={() => setExamplesOpen(true)}
-          className="inline-flex items-center gap-1 shrink-0 font-medium text-[#52525b] underline decoration-[#d6d2c8] underline-offset-2 hover:text-[#1f1f1f] transition"
+          className="inline-flex items-center gap-1 shrink-0 font-medium text-[#1f1f1f] underline decoration-[#d8d4ca] underline-offset-2 hover:text-[#c93900] transition"
         >
-          <Eye className="h-3.5 w-3.5 text-[#8e8e8e]" />
+          <Eye className="h-4 w-4 text-[#57534e]" />
           <span>{locale === 'ua' ? 'Приклади' : 'Examples'}</span>
         </button>
       </div>
@@ -503,8 +511,8 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       )}
 
       {assetsWithWarnings.length > 0 && (
-        <div className="rounded-xl border border-[#e5e3dc] bg-[#faf9f6] px-4 py-2.5 text-[11px] text-[#6b6b6b] flex items-start gap-2">
-          <Info className="h-3.5 w-3.5 text-[#8e8e8e] shrink-0 mt-0.5" />
+        <div className="rounded-xl border border-[#d8d4ca] bg-[#f0ede5] px-4 py-3 text-xs text-[#57534e] flex items-start gap-2">
+          <Info className="h-4 w-4 text-[#57534e] shrink-0 mt-0.5" />
           <span>
             {locale === 'ua'
               ? 'Деякі файли мають попередження під картками — натисніть на індикатор для деталей.'
@@ -516,7 +524,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       {/* Horizontal Draggable Logo Asset Cards (Screenshot 9) */}
       {assets.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center justify-between text-[11px] text-[#6b6b6b]">
+          <div className="flex items-center justify-between text-xs text-[#57534e]">
             <span className="font-medium">
               {locale === 'ua'
                 ? 'Порядок логотипів (перетягніть ⋮⋮ для зміни позиції)'
@@ -558,8 +566,8 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                   }}
                   className={`group rounded-2xl border bg-white p-4 transition shadow-2xs ${
                     hoverIndex === index && dragIndex !== index
-                      ? 'border-[#fa5008] ring-2 ring-[#fa5008]/20'
-                      : 'border-[#e5e3dc] hover:border-[#d6d2c8]'
+                      ? 'border-[#c93900] ring-2 ring-[#c93900]/20'
+                      : 'border-[#d8d4ca]'
                   } ${dragIndex === index ? 'opacity-55' : ''}`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start gap-4">
@@ -570,13 +578,14 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                           type="button"
                           onClick={() => moveAsset(index, index - 1)}
                           disabled={index === 0}
-                          className="p-0.5 text-[#a1a1aa] hover:text-[#1f1f1f] disabled:opacity-25"
+                          className="p-0.5 text-[#57534e] hover:text-[#1f1f1f] disabled:opacity-25"
                           title={locale === 'ua' ? 'Вгору' : 'Move up'}
+                          aria-label={`${asset.name} — ${locale === 'ua' ? 'перемістити вгору' : 'move up'}`}
                         >
                           <ArrowUp className="h-3 w-3" />
                         </button>
                         <div
-                          className="cursor-grab active:cursor-grabbing p-1 text-[#a1a1aa] hover:text-[#1f1f1f]"
+                          className="cursor-grab active:cursor-grabbing p-1 text-[#57534e] hover:text-[#1f1f1f]"
                           title={locale === 'ua' ? 'Перетягніть для зміни порядку' : 'Drag to reorder'}
                         >
                           <GripVertical className="h-4 w-4" />
@@ -585,15 +594,16 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                           type="button"
                           onClick={() => moveAsset(index, index + 1)}
                           disabled={index === assets.length - 1}
-                          className="p-0.5 text-[#a1a1aa] hover:text-[#1f1f1f] disabled:opacity-25"
+                          className="p-0.5 text-[#57534e] hover:text-[#1f1f1f] disabled:opacity-25"
                           title={locale === 'ua' ? 'Вниз' : 'Move down'}
+                          aria-label={`${asset.name} — ${locale === 'ua' ? 'перемістити вниз' : 'move down'}`}
                         >
                           <ArrowDown className="h-3 w-3" />
                         </button>
                       </div>
 
                       <div
-                        className={`h-20 w-20 rounded-xl border border-[#e5e3dc] flex items-center justify-center p-2.5 shrink-0 ${
+                        className={`h-20 w-20 rounded-xl border border-[#d8d4ca] flex items-center justify-center p-2.5 shrink-0 ${
                           isDark ? 'bg-[#1f1f1f]' : 'checkerboard-bg'
                         }`}
                       >
@@ -611,10 +621,10 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                           <span className="truncate text-xs font-mono font-semibold text-[#1f1f1f]">
                             {asset.name}
                           </span>
-                          <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700">
+                          <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-mono font-bold text-emerald-700">
                             {fmtBadge}
                           </span>
-                          <span className="text-[11px] font-mono text-[#8e8e8e]">
+                          <span className="text-xs font-mono text-[#57534e]">
                             {sizeKb} · {Math.round(asset.audit.width)}×{Math.round(asset.audit.height)}
                           </span>
                         </div>
@@ -622,8 +632,9 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                         <button
                           type="button"
                           onClick={() => setAssets((prev) => prev.filter((a) => a.id !== asset.id))}
-                          className="rounded-lg p-1.5 text-[#8e8e8e] hover:bg-red-50 hover:text-red-600 transition shrink-0"
+                          className="rounded-lg p-1.5 text-[#57534e] hover:bg-red-50 hover:text-red-600 transition shrink-0"
                           title={locale === 'ua' ? 'Видалити' : 'Remove'}
+                          aria-label={locale === 'ua' ? `Видалити ${asset.name}` : `Remove ${asset.name}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -651,10 +662,10 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-[#8e8e8e]">{ROLE_DESCRIPTIONS[asset.role][locale]}</p>
+                      <p className="text-xs text-[#57534e]">{ROLE_DESCRIPTIONS[asset.role][locale]}</p>
 
                       {/* 5 Quality Check Pills (Screenshot 9) */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         {PILL_META.map((pm) => {
                           const chk = checkMap.get(pm.checkId);
                           const status = chk?.status ?? 'pass';
@@ -673,7 +684,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                                 )
                               }
                               title={pm[locale === 'ua' ? 'tipUa' : 'tipEn']}
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                              className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-xs font-medium transition ${
                                 status === 'pass'
                                   ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/70'
                                   : status === 'warn'
@@ -700,13 +711,13 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
                         const chk = checkMap.get(activeCheckTip.checkId);
                         if (!meta) return null;
                         return (
-                          <div className="rounded-lg border border-[#e5e3dc] bg-[#faf9f6] px-3 py-2 text-[11px] text-[#52525b] space-y-1">
+                          <div className="rounded-lg border border-[#d8d4ca] bg-[#f0ede5] px-3 py-2 text-xs text-[#57534e] space-y-1">
                             <div className="font-semibold text-[#1f1f1f]">
                               {meta[locale]} — {chk?.status === 'pass' ? (locale === 'ua' ? 'Пройдено без зауважень' : 'Passed cleanly') : t.checks[meta.checkId]?.title}
                             </div>
                             <div>{locale === 'ua' ? meta.tipUa : meta.tipEn}</div>
                             {chk && chk.details.length > 0 && chk.status !== 'pass' && (
-                              <div className="font-mono text-[10px] text-[#71717a]">
+                              <div className="font-mono text-xs text-[#57534e]">
                                 {chk.details.slice(0, 3).join(' · ')}
                               </div>
                             )}
@@ -727,7 +738,7 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
         <button
           disabled={assets.length === 0}
           onClick={onNext}
-          className="inline-flex items-center justify-center gap-2.5 rounded-full bg-[#fa5008] h-11 px-8 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e04505] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="inline-flex items-center justify-center gap-2.5 rounded-full bg-[#c93900] h-11 px-8 text-sm font-semibold text-white shadow-sm transition hover:bg-[#ad3100] disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {t.next}
           <ArrowRight className="h-4 w-4" />
@@ -735,60 +746,57 @@ export const StepAssets: React.FC<StepAssetsProps> = ({
       </div>
 
       {/* Artwork Examples Modal ("See examples" from Screenshot 8) */}
-      {examplesOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-          onClick={() => setExamplesOpen(false)}
-        >
-          <div
-            className="w-full max-w-2xl rounded-2xl border border-[#e5e3dc] bg-white p-6 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
+      <Modal
+        open={examplesOpen}
+        onClose={() => setExamplesOpen(false)}
+        labelledBy="examples-modal-title"
+        overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+        panelClassName="w-full max-w-2xl rounded-2xl border border-[#d8d4ca] bg-white p-6 shadow-2xl space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <h3 id="examples-modal-title" className="text-base font-bold text-[#1f1f1f]">
+            {locale === 'ua'
+              ? 'Як підготувати файли логотипу без дефектів'
+              : 'How to prepare clean vector logo files'}
+          </h3>
+          <button
+            type="button"
+            aria-label={locale === 'ua' ? 'Закрити приклади' : 'Close examples'}
+            onClick={() => setExamplesOpen(false)}
+            className="rounded-lg p-1 text-[#57534e] hover:bg-[#f0ede5]"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#1f1f1f]">
-                {locale === 'ua'
-                  ? 'Як підготувати файли логотипу без дефектів'
-                  : 'How to prepare clean vector logo files'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setExamplesOpen(false)}
-                className="rounded-lg p-1 text-[#6b6b6b] hover:bg-[#eceae5]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2">
-                <div className="font-semibold text-emerald-800 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4" />
-                  {locale === 'ua' ? 'Правильний файл' : 'Clean vector file'}
-                </div>
-                <ul className="space-y-1.5 text-[#3f3f46] list-disc pl-4">
-                  <li>{locale === 'ua' ? 'Прозорий фон без білих прямокутників' : 'Transparent artboard with no backdrop rect'}</li>
-                  <li>{locale === 'ua' ? 'Весь текст переведений у криві (Outlines)' : 'All text converted to vector outlines'}</li>
-                  <li>{locale === 'ua' ? 'Обводки розібрані у заливки (Expand)' : 'Strokes expanded to filled shapes'}</li>
-                  <li>{locale === 'ua' ? 'Щільний viewBox без зайвих пустих полів' : 'Tight artboard / viewBox bounds'}</li>
-                </ul>
-              </div>
-
-              <div className="rounded-xl border border-red-200 bg-red-50/40 p-4 space-y-2">
-                <div className="font-semibold text-red-800 flex items-center gap-1.5">
-                  <XCircle className="h-4 w-4" />
-                  {locale === 'ua' ? 'Чого варто уникати' : 'What causes export defects'}
-                </div>
-                <ul className="space-y-1.5 text-[#3f3f46] list-disc pl-4">
-                  <li>{locale === 'ua' ? 'Вбудовані растрові PNG/JPG всередині SVG' : 'Embedded raster images inside vector SVG'}</li>
-                  <li>{locale === 'ua' ? 'Суцільний білий або прозорий короб позаду лого' : 'Full-canvas solid or invisible hitboxes'}</li>
-                  <li>{locale === 'ua' ? 'Живий текст (<text>) без шрифтових кривих' : 'Live un-outlined text dependent on local fonts'}</li>
-                  <li>{locale === 'ua' ? 'Приховані шари або невидимі групи' : 'Hidden layers or opacity: 0 leftovers'}</li>
-                </ul>
-              </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2">
+            <div className="font-semibold text-emerald-800 flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4" />
+              {locale === 'ua' ? 'Правильний файл' : 'Clean vector file'}
             </div>
+            <ul className="space-y-1.5 text-[#3f3f46] list-disc pl-4">
+              <li>{locale === 'ua' ? 'Прозорий фон без білих прямокутників' : 'Transparent artboard with no backdrop rect'}</li>
+              <li>{locale === 'ua' ? 'Весь текст переведений у криві (Outlines)' : 'All text converted to vector outlines'}</li>
+              <li>{locale === 'ua' ? 'Обводки розібрані у заливки (Expand)' : 'Strokes expanded to filled shapes'}</li>
+              <li>{locale === 'ua' ? 'Щільний viewBox без зайвих пустих полів' : 'Tight artboard / viewBox bounds'}</li>
+            </ul>
+          </div>
+
+          <div className="rounded-xl border border-red-200 bg-red-50/40 p-4 space-y-2">
+            <div className="font-semibold text-red-800 flex items-center gap-1.5">
+              <XCircle className="h-4 w-4" />
+              {locale === 'ua' ? 'Чого варто уникати' : 'What causes export defects'}
+            </div>
+            <ul className="space-y-1.5 text-[#3f3f46] list-disc pl-4">
+              <li>{locale === 'ua' ? 'Вбудовані растрові PNG/JPG всередині SVG' : 'Embedded raster images inside vector SVG'}</li>
+              <li>{locale === 'ua' ? 'Суцільний білий або прозорий короб позаду лого' : 'Full-canvas solid or invisible hitboxes'}</li>
+              <li>{locale === 'ua' ? 'Живий текст (<text>) без шрифтових кривих' : 'Live un-outlined text dependent on local fonts'}</li>
+              <li>{locale === 'ua' ? 'Приховані шари або невидимі групи' : 'Hidden layers or opacity: 0 leftovers'}</li>
+            </ul>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

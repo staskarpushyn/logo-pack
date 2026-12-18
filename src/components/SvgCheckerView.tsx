@@ -52,20 +52,32 @@ export const SvgCheckerView: React.FC<{ locale: Locale }> = ({ locale }) => {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#1f1f1f]">{t.checkerTitle}</h1>
-          <p className="mt-1 text-sm text-[#6b6b6b]">{t.checkerSubtitle}</p>
+          <p className="mt-2 text-base text-[#57534e]">{t.checkerSubtitle}</p>
         </div>
         <button
+          type="button"
           onClick={loadSample}
-          className="rounded-full border border-[#e5e3dc] bg-white px-4 h-9 text-xs font-medium text-[#1f1f1f] hover:border-[#fa5008] transition"
+          className="rounded-full border border-[#d8d4ca] bg-white px-4 h-9 text-xs font-medium text-[#1f1f1f] hover:border-[#c93900] transition"
         >
           {t.loadDemo}
         </button>
       </div>
 
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".svg,.eps,.pdf,image/svg+xml,application/pdf,application/postscript"
+        className="hidden"
+        onChange={(e) => {
+          handleFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
       {/* Unified Dropzone matching Step 1 & Step 2 — no dot pattern, supports SVG / EPS / PDF */}
       <div
         role="button"
         tabIndex={0}
+        aria-label={t.uploadTitle}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -83,32 +95,22 @@ export const SvgCheckerView: React.FC<{ locale: Locale }> = ({ locale }) => {
           handleFile(e.dataTransfer.files[0]);
         }}
         onClick={() => fileRef.current?.click()}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-9 text-center transition focus-visible:outline-2 focus-visible:outline-[#fa5008] ${
+        className={`cursor-pointer rounded-2xl border-2 border-dashed p-9 text-center transition focus-visible:outline-2 focus-visible:outline-[#c93900] ${
           isDragging
-            ? 'border-[#fa5008] bg-[#fa5008]/[0.07]'
-            : 'border-[#d6d2c8] bg-[hsl(40_16%_93%/0.4)] hover:border-[#fa5008] hover:bg-white'
+            ? 'border-[#c93900] bg-[#c93900]/[0.07]'
+            : 'border-[#d8d4ca] bg-[#f0ede5] hover:border-[#c93900] hover:bg-white'
         }`}
       >
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".svg,.eps,.pdf,image/svg+xml,application/pdf,application/postscript"
-          className="hidden"
-          onChange={(e) => {
-            handleFile(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#e5e3dc] bg-white text-[#6b6b6b] shadow-2xs">
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#d8d4ca] bg-white text-[#57534e] shadow-2xs">
           <Upload className="h-5 w-5" />
         </div>
         <p className="font-display text-base font-semibold text-[#1f1f1f]">{t.uploadTitle}</p>
-        <p className="mt-1 text-xs text-[#6b6b6b] font-mono">{t.checkerPrivacy}</p>
-        <div className="mt-3.5 flex items-center justify-center gap-2">
+        <p className="mt-1 text-xs text-[#57534e] font-mono">{t.checkerPrivacy}</p>
+        <div className="mt-4 flex items-center justify-center gap-2">
           {(['SVG', 'EPS', 'PDF'] as const).map((ext) => (
             <span
               key={ext}
-              className="rounded-md border border-[#e5e3dc] bg-white px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#6b6b6b]"
+              className="rounded-lg border border-[#d8d4ca] bg-white px-3 py-0.5 text-xs font-mono font-semibold text-[#57534e]"
             >
               {ext}
             </span>
@@ -124,17 +126,17 @@ export const SvgCheckerView: React.FC<{ locale: Locale }> = ({ locale }) => {
 
       {audit && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="rounded-2xl border border-[#e5e3dc] bg-[hsl(40_16%_93%/0.4)] p-5 flex flex-col justify-between">
-            <div className="checkerboard-bg flex h-56 items-center justify-center rounded-xl border border-[#e5e3dc] p-6">
+          <div className="rounded-2xl border border-[#d8d4ca] bg-[#f0ede5] p-5 flex flex-col justify-between">
+            <div className="checkerboard-bg flex h-56 items-center justify-center rounded-xl border border-[#d8d4ca] p-6">
               <div
                 className="h-full w-full flex items-center justify-center [&>svg]:max-h-full [&>svg]:max-w-full [&>svg]:w-auto [&>svg]:h-auto"
                 dangerouslySetInnerHTML={{ __html: svgContent }}
               />
             </div>
-            <div className="mt-4 flex items-center justify-between gap-2 text-xs font-mono text-[#6b6b6b]">
-              <div className="flex items-center gap-1.5 min-w-0">
+            <div className="mt-4 flex items-center justify-between gap-2 text-xs font-mono text-[#57534e]">
+              <div className="flex items-center gap-2 min-w-0">
                 <span className="truncate text-[#1f1f1f]">{fileName}</span>
-                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
+                <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 shrink-0">
                   {sourceFmt}
                 </span>
               </div>
@@ -150,12 +152,12 @@ export const SvgCheckerView: React.FC<{ locale: Locale }> = ({ locale }) => {
               return (
                 <div
                   key={chk.id}
-                  className="rounded-2xl border border-[#e5e3dc] bg-[hsl(40_16%_93%/0.4)] p-4 flex flex-col justify-between"
+                  className="rounded-2xl border border-[#d8d4ca] bg-[#f0ede5] p-4 flex flex-col justify-between"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-semibold text-[#1f1f1f]">{info.title}</h3>
-                      <p className="mt-0.5 text-xs text-[#6b6b6b]">{info.desc}</p>
+                      <p className="mt-0.5 text-xs text-[#57534e]">{info.desc}</p>
                     </div>
                     {chk.status === 'pass' ? (
                       <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
@@ -166,11 +168,11 @@ export const SvgCheckerView: React.FC<{ locale: Locale }> = ({ locale }) => {
                     )}
                   </div>
                   {chk.details.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {chk.details.map((d, i) => (
                         <span
                           key={i}
-                          className="rounded-md bg-white border border-[#e5e3dc] px-2 py-0.5 text-[11px] font-mono text-[#52525b]"
+                          className="rounded-lg bg-white border border-[#d8d4ca] px-2 py-0.5 text-xs font-mono text-[#1f1f1f]"
                         >
                           {d}
                         </span>

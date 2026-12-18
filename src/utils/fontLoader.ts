@@ -151,6 +151,64 @@ function getFontMeta(family: string): GoogleFontMeta | undefined {
   return list.find((f) => f.family.toLowerCase() === family.toLowerCase());
 }
 
+const cyrillicProbeCache = new Map<string, boolean>();
+
+function probeCanvasCyrillic(family: string, weight: number): boolean {
+  const key = `${family.toLowerCase()}__${weight}`;
+  const cached = cyrillicProbeCache.get(key);
+  if (cached !== undefined) return cached;
+  if (typeof document === 'undefined') return true;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 40;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return true;
+    const sample = 'БЖДЩ';
+    const drawSample = (fontSpec: string) => {
+      ctx.clearRect(0, 0, 96, 40);
+      ctx.fillStyle = '#000';
+      ctx.font = fontSpec;
+      ctx.textBaseline = 'top';
+      ctx.fillText(sample, 4, 4);
+      return ctx.getImageData(0, 0, 96, 40).data;
+    };
+    const sameBytes = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    };
+    const withMono = drawSample(`${weight} 28px "${family}", monospace`);
+    const onlyMono = drawSample(`${weight} 28px monospace`);
+    const withSerif = drawSample(`${weight} 28px "${family}", serif`);
+    const onlySerif = drawSample(`${weight} 28px serif`);
+    const supported = !(sameBytes(withMono, onlyMono) && sameBytes(withSerif, onlySerif));
+    cyrillicProbeCache.set(key, supported);
+    return supported;
+  } catch {
+    return true;
+  }
+}
+
+export function resolveSupportedFontWeight(cfg: FontConfig): number {
+  const meta = cfg.source === 'google' ? getFontMeta(cfg.family) : undefined;
+  if (!meta || meta.weights.length === 0) return cfg.weight || 400;
+  if (meta.weights.includes(cfg.weight)) return cfg.weight;
+  return meta.weights.reduce((best, w) =>
+    Math.abs(w - cfg.weight) < Math.abs(best - cfg.weight) ? w : best,
+  );
+}
+
+export function fontSupportsCyrillic(cfg: FontConfig): boolean {
+  if (!cfg.family) return false;
+  if (cfg.source === 'google') {
+    const meta = getFontMeta(cfg.family);
+    if (meta) return Boolean(meta.cyrillic);
+  }
+  return probeCanvasCyrillic(cfg.family, resolveSupportedFontWeight(cfg));
+}
+
 /**
  * Forces both Latin and Cyrillic subsets + exact weight to load before Canvas draws!
  */
@@ -247,13 +305,17 @@ export async function ensureConfigFontLoaded(cfg: FontConfig): Promise<void> {
 export async function registerUploadedFont(file: File): Promise<FontConfig> {
   const ext = file.name.split('.').pop()?.toLowerCase() || 'ttf';
   const family = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Custom Font';
-  const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  const base64 = btoa(binary);
+  const [buffer, dataUrl] = await Promise.all([
+    file.arrayBuffer(),
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(new Error('Failed to read font file'));
+      reader.readAsDataURL(file);
+    }),
+  ]);
+  const commaIdx = dataUrl.indexOf(',');
+  const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
 
   const face = new FontFace(family, buffer);
   await face.load();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sparkles, Check, SlidersHorizontal } from 'lucide-react';
 import {
   DEFAULT_CUSTOMIZER_CONFIG,
@@ -175,6 +175,15 @@ export function App() {
     { num: 4, label: t.step4 },
   ];
 
+  useEffect(() => {
+    document.documentElement.lang = locale === 'ua' ? 'uk' : 'en';
+    const activeLabel =
+      mode === 'checker'
+        ? t.navChecker
+        : steps.find((s) => s.num === step)?.label ?? t.step1;
+    document.title = `${activeLabel} — Logopack`;
+  }, [locale, mode, step, t.navChecker, t.step1, t.step2, t.step3, t.step4]);
+
   const inkCount =
     (keepOriginal ? 1 : 0) +
     colors.filter((c) => c.useAsLogo).length +
@@ -251,22 +260,22 @@ export function App() {
 
       {/* Top Navigation */}
       <header
-        className="sticky top-0 z-30 border-b border-[#e5e3dc]/80 backdrop-blur-md"
-        style={{ backgroundColor: ENABLE_CUSTOMIZER ? `${ui.canvasBg}E6` : 'rgba(248,246,241,0.9)' }}
+        className="sticky top-0 z-30 border-b border-[#d8d4ca] backdrop-blur-md"
+        style={{ backgroundColor: ENABLE_CUSTOMIZER ? `${ui.canvasBg}E6` : 'rgba(248,246,241,0.92)' }}
       >
         <div
-          className="mx-auto px-5 min-h-16 py-2 flex flex-wrap items-center justify-between gap-3"
+          className="mx-auto px-4 sm:px-6 min-h-16 py-3 flex flex-wrap items-center justify-between gap-3"
           style={{ maxWidth: `${ui.containerMaxWidth}px` }}
         >
-          <div className="flex items-center gap-5">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-lg bg-[#fa5008] flex items-center justify-center text-white font-display font-bold text-sm shadow-2xs">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-[#c93900] flex items-center justify-center text-white font-display font-bold text-sm shadow-2xs shrink-0">
                 L
               </div>
-              <span className="font-display font-bold text-base tracking-tight text-[#1f1f1f]">
+              <span className="font-display font-bold text-base tracking-tight text-[#1f1f1f] whitespace-nowrap">
                 logopack
                 {ENABLE_CUSTOMIZER && (
-                  <span className="ml-1.5 rounded bg-[#fa5008]/12 px-1.5 py-0.5 text-[10px] font-mono text-[#fa5008]">
+                  <span className="ml-2 rounded-lg bg-[#c93900]/12 px-2 py-0.5 text-xs font-mono text-[#c93900]">
                     BUILDER
                   </span>
                 )}
@@ -274,23 +283,25 @@ export function App() {
             </div>
 
             {ui.showNavChecker && (
-              <nav className="flex items-center rounded-full border border-[#e5e3dc] bg-white p-1 text-xs font-medium shadow-2xs">
+              <nav aria-label="Mode" className="flex items-center rounded-full border border-[#d8d4ca] bg-white p-1 text-xs font-medium shadow-2xs">
                 <button
+                  type="button"
                   onClick={() => setMode('generator')}
-                  className={`rounded-full px-3.5 py-1 transition ${
+                  className={`rounded-full px-3 py-1 whitespace-nowrap text-xs font-medium transition ${
                     mode === 'generator'
                       ? 'bg-[#1f1f1f] text-white'
-                      : 'text-[#6b6b6b] hover:text-[#1f1f1f]'
+                      : 'text-[#57534e] hover:text-[#1f1f1f]'
                   }`}
                 >
                   {t.navGenerator}
                 </button>
                 <button
+                  type="button"
                   onClick={() => setMode('checker')}
-                  className={`rounded-full px-3.5 py-1 transition ${
+                  className={`rounded-full px-3 py-1 whitespace-nowrap text-xs font-medium transition ${
                     mode === 'checker'
                       ? 'bg-[#1f1f1f] text-white'
-                      : 'text-[#6b6b6b] hover:text-[#1f1f1f]'
+                      : 'text-[#57534e] hover:text-[#1f1f1f]'
                   }`}
                 >
                   {t.navChecker}
@@ -299,15 +310,15 @@ export function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {ENABLE_CUSTOMIZER && (
               <button
                 type="button"
                 onClick={() => setCustomizerOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 h-9 text-xs font-semibold transition border ${
+                className={`inline-flex items-center gap-2 rounded-full px-3 py-1 whitespace-nowrap text-xs font-medium transition border ${
                   customizerOpen
-                    ? 'bg-[#fa5008] text-white border-[#fa5008]'
-                    : 'bg-white text-[#1f1f1f] border-[#e5e3dc] hover:border-[#fa5008]'
+                    ? 'bg-[#c93900] text-white border-[#c93900]'
+                    : 'bg-white text-[#1f1f1f] border-[#d8d4ca] hover:border-[#c93900]'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -316,22 +327,30 @@ export function App() {
             )}
 
             <button
+              type="button"
               onClick={handleLoadDemo}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#e5e3dc] bg-white px-3.5 h-9 text-xs font-medium text-[#1f1f1f] shadow-2xs hover:border-[#fa5008] hover:bg-[#faf9f6] transition"
+              className="inline-flex items-center gap-2 rounded-full border border-[#d8d4ca] bg-white px-3 py-1 whitespace-nowrap text-xs font-medium text-[#1f1f1f] shadow-2xs hover:border-[#c93900] hover:bg-[#f0ede5] transition"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#fa5008]" /> {t.loadDemo}
+              <Sparkles className="h-3.5 w-3.5 text-[#c93900]" /> {t.loadDemo}
             </button>
 
-            <div className="inline-flex rounded-full border border-[#e5e3dc] bg-white p-0.5 text-xs font-mono">
+            <div
+              role="group"
+              aria-label={locale === 'ua' ? 'Мова інтерфейсу' : 'Interface language'}
+              className="inline-flex rounded-full border border-[#d8d4ca] bg-white p-0.5 text-xs font-mono shrink-0"
+            >
               {(['en', 'ua'] as const).map((lang) => (
                 <button
                   key={lang}
+                  type="button"
+                  aria-pressed={locale === lang}
+                  aria-label={lang === 'ua' ? 'Українська мова' : 'English language'}
                   onClick={() => {
                     setLocale(lang);
                     setExportConfig((p) => ({ ...p, guide: { ...p.guide, language: lang } }));
                   }}
-                  className={`rounded-full px-2.5 py-1 uppercase transition ${
-                    locale === lang ? 'bg-[#fa5008] text-white font-semibold' : 'text-[#6b6b6b]'
+                  className={`rounded-full px-3 py-1 uppercase transition whitespace-nowrap ${
+                    locale === lang ? 'bg-[#c93900] text-white font-semibold' : 'text-[#57534e] hover:text-[#1f1f1f]'
                   }`}
                 >
                   {lang}
@@ -343,7 +362,7 @@ export function App() {
       </header>
 
       <main
-        className={`relative z-10 mx-auto w-full flex-1 px-5 py-7 transition-[padding] ${
+        className={`relative z-10 mx-auto w-full flex-1 px-4 sm:px-6 py-7 transition-[padding] ${
           ENABLE_CUSTOMIZER && customizerOpen ? 'lg:pr-[25rem]' : ''
         }`}
         style={{ maxWidth: `${ui.containerMaxWidth}px` }}
@@ -351,7 +370,7 @@ export function App() {
         {mode === 'checker' ? (
           <div
             data-studio-surface="true"
-            className="rounded-2xl border border-[#e5e3dc]/60 bg-white p-6 shadow-sm"
+            className="rounded-2xl border border-[#d8d4ca] bg-white p-6 shadow-sm"
             style={{
               borderRadius: `${ui.cardRadius}px`,
               padding: `${ui.cardPadding}px`,
@@ -361,8 +380,8 @@ export function App() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: `${ui.sectionGap}px` }}>
-            {/* Stepper Pills — 100% opaque in all states so dot grid never shows through on hover */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1">
+            {/* Stepper Pills — wraps cleanly on small screens with zero horizontal scrollbars */}
+            <div className="flex flex-wrap items-center gap-2">
               {steps.map((s, idx) => {
                 const active = step === s.num;
                 const completed = step > s.num;
@@ -370,23 +389,24 @@ export function App() {
                 return (
                   <React.Fragment key={s.num}>
                     <button
+                      type="button"
                       disabled={!clickable}
                       onClick={() => clickable && setStep(s.num)}
-                      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-medium transition-colors shrink-0 shadow-2xs ${
+                      className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium transition-colors shrink-0 shadow-2xs whitespace-nowrap ${
                         active
-                          ? 'bg-[#fa5008] border-[#fa5008] text-white'
+                          ? 'bg-[#c93900] border-[#c93900] text-white'
                           : completed
-                            ? 'bg-white border-[#fa5008]/40 text-[#fa5008] hover:bg-[#fff2eb] hover:border-[#fa5008]/65'
-                            : 'bg-white border-[#e5e3dc] text-[#52525b] hover:bg-[#faf9f6] hover:border-[#d6d2c8] hover:text-[#1f1f1f] disabled:bg-white disabled:text-[#a1a1aa] disabled:border-[#e5e3dc] disabled:cursor-not-allowed'
+                            ? 'bg-white border-[#c93900] text-[#c93900] hover:bg-[#f0ede5]'
+                            : 'bg-white border-[#d8d4ca] text-[#1f1f1f] hover:bg-[#f0ede5] disabled:bg-white disabled:text-[#57534e] disabled:opacity-65 disabled:border-[#d8d4ca] disabled:cursor-not-allowed'
                       }`}
                     >
                       <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
                           active
-                            ? 'bg-white text-[#fa5008]'
+                            ? 'bg-white text-[#c93900]'
                             : completed
-                              ? 'bg-[#fa5008] text-white'
-                              : 'bg-[#eceae5] text-[#6b6b6b]'
+                              ? 'bg-[#c93900] text-white'
+                              : 'bg-[#f0ede5] text-[#57534e]'
                         }`}
                       >
                         {completed ? <Check className="h-3 w-3" /> : s.num}
@@ -394,7 +414,7 @@ export function App() {
                       <span>{s.label}</span>
                     </button>
                     {idx < steps.length - 1 && (
-                      <div className="h-px w-5 bg-[#e5e3dc] shrink-0" />
+                      <div className="hidden sm:block h-px w-4 bg-[#d8d4ca] shrink-0" />
                     )}
                   </React.Fragment>
                 );
@@ -412,7 +432,7 @@ export function App() {
               {/* Main Generator Card */}
               <div
                 data-studio-surface="true"
-                className="min-w-0 rounded-2xl border border-[#e5e3dc]/60 bg-white shadow-sm"
+                className="min-w-0 rounded-2xl border border-[#d8d4ca] bg-white shadow-sm"
                 style={{
                   borderRadius: `${ui.cardRadius}px`,
                   padding: `${ui.cardPadding}px`,
@@ -495,17 +515,17 @@ export function App() {
               {ui.showSummary && (
                 <aside
                   data-studio-surface="true"
-                  className="lg:sticky lg:top-24 rounded-2xl border border-[#e5e3dc]/60 bg-white p-5 space-y-4 shadow-sm"
+                  className="lg:sticky lg:top-24 rounded-2xl border border-[#d8d4ca] bg-white p-6 space-y-4 shadow-sm"
                   style={{
                     borderRadius: `${ui.cardRadius}px`,
                     padding: `${Math.max(14, ui.cardPadding - 4)}px`,
                   }}
                 >
                   <div className="space-y-1">
-                    <div className="text-[10px] uppercase tracking-widest font-semibold text-[#6b6b6b]">
-                      Summary
+                    <div className="text-xs uppercase tracking-widest font-semibold text-[#57534e]">
+                      {locale === 'ua' ? 'Підсумок' : 'Summary'}
                     </div>
-                    <p className="text-[11px] text-[#6b6b6b]">
+                    <p className="text-xs text-[#57534e]">
                       {locale === 'ua'
                         ? 'Файли обробляються локально у вашому браузері'
                         : 'Settings kept; files stay only in this open tab'}
@@ -513,20 +533,26 @@ export function App() {
                   </div>
 
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="flex flex-col gap-0.5 p-2.5 bg-[hsl(40_16%_93%/0.4)] rounded-xl border border-[#e5e3dc]/60">
-                      <span className="text-[10px] text-[#6b6b6b]">Assets</span>
-                      <span className="text-xl font-bold font-mono tabular-nums text-[#fa5008]">
+                    <div className="flex flex-col gap-0.5 p-3 bg-[#f0ede5] rounded-xl border border-[#d8d4ca]">
+                      <span className="text-xs text-[#57534e]">
+                        {locale === 'ua' ? 'Асети' : 'Assets'}
+                      </span>
+                      <span className="text-xl font-bold font-mono tabular-nums text-[#c93900]">
                         {assets.length}
                       </span>
                     </div>
-                    <div className="flex flex-col gap-0.5 p-2.5 bg-[hsl(40_16%_93%/0.4)] rounded-xl border border-[#e5e3dc]/60">
-                      <span className="text-[10px] text-[#6b6b6b]">Colors</span>
-                      <span className="text-xl font-bold font-mono tabular-nums text-[#fa5008]">
+                    <div className="flex flex-col gap-0.5 p-3 bg-[#f0ede5] rounded-xl border border-[#d8d4ca]">
+                      <span className="text-xs text-[#57534e]">
+                        {locale === 'ua' ? 'Кольори' : 'Colors'}
+                      </span>
+                      <span className="text-xl font-bold font-mono tabular-nums text-[#c93900]">
                         {colors.length}
                       </span>
                     </div>
-                    <div className="flex flex-col gap-0.5 p-2.5 bg-[hsl(40_16%_93%/0.4)] rounded-xl border border-[#e5e3dc]/60">
-                      <span className="text-[10px] text-[#6b6b6b]">~Files</span>
+                    <div className="flex flex-col gap-0.5 p-3 bg-[#f0ede5] rounded-xl border border-[#d8d4ca]">
+                      <span className="text-xs text-[#57534e]">
+                        {locale === 'ua' ? '~Файли' : '~Files'}
+                      </span>
                       <span className="text-xl font-bold font-mono tabular-nums text-[#1f1f1f]">
                         {estFiles}
                       </span>
@@ -534,14 +560,14 @@ export function App() {
                   </div>
 
                   <div className="flex justify-between text-xs pt-1">
-                    <span className="text-[#6b6b6b]">Brand</span>
+                    <span className="text-[#57534e]">{locale === 'ua' ? 'Бренд' : 'Brand'}</span>
                     <span className="font-semibold text-[#1f1f1f] truncate max-w-40">
                       {brandName || '—'}
                     </span>
                   </div>
 
                   {ui.showSummarySwatches && colors.length > 0 && (
-                    <div className="p-3 bg-[hsl(40_16%_93%/0.4)] rounded-xl border border-[#e5e3dc]/60 space-y-2">
+                    <div className="p-3 bg-[#f0ede5] rounded-xl border border-[#d8d4ca] space-y-2">
                       <div className="flex flex-wrap gap-1.5">
                         {colors.slice(0, 8).map((c) => (
                           <span
@@ -556,10 +582,10 @@ export function App() {
                   )}
 
                   {ui.showSummaryAssets && assets.length > 0 && (
-                    <div className="border-t border-[#eceae5] pt-3 space-y-1.5">
+                    <div className="border-t border-[#d8d4ca] pt-3 space-y-1.5">
                       {assets.slice(0, 6).map((a, i) => (
                         <div key={a.id} className="flex items-center gap-2 text-xs text-[#1f1f1f]">
-                          <span className="font-mono text-[10px] text-[#6b6b6b]">
+                          <span className="font-mono text-xs text-[#57534e]">
                             {String(i + 1).padStart(2, '0')}
                           </span>
                           <span className="truncate">{t.roles[a.role]}</span>
@@ -568,16 +594,22 @@ export function App() {
                     </div>
                   )}
 
-                  <div className="border-t border-[#eceae5] pt-3 space-y-1.5 text-[11px] text-[#6b6b6b]">
+                  <div className="border-t border-[#d8d4ca] pt-3 space-y-1.5 text-xs text-[#57534e]">
                     <div className="flex justify-between gap-2">
-                      <span>Typography</span>
+                      <span>{locale === 'ua' ? 'Типографіка' : 'Typography'}</span>
                       <span className="font-mono text-[#1f1f1f] truncate max-w-36">
-                        {typography.skipped ? 'Default' : `${typography.primary.family}`}
+                        {typography.skipped
+                          ? locale === 'ua'
+                            ? 'Базова'
+                            : 'Default'
+                          : `${typography.primary.family}`}
                       </span>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <span>Package</span>
-                      <span className="font-mono text-[#1f1f1f]">ZIP · PDF · Board</span>
+                      <span>{locale === 'ua' ? 'Пакет' : 'Package'}</span>
+                      <span className="font-mono text-[#1f1f1f]">
+                        {locale === 'ua' ? 'ZIP · PDF · Дошка' : 'ZIP · PDF · Board'}
+                      </span>
                     </div>
                   </div>
                 </aside>

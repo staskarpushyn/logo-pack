@@ -4,19 +4,19 @@
   :root {
     --bg-canvas: #f8f6f1;
     --bg-card: #ffffff;
-    --bg-muted: #eceae5;
-    --border-stone: #e5e3dc;
+    --bg-muted: #f0ede5;
+    --border-stone: #d8d4ca;
     --text-ink: #1f1f1f;
-    --text-muted: #6b6b6b;
-    --accent: #fa5008;
-    --accent-hover: #e04505;
+    --text-muted: #57534e;
+    --accent: #c93900;
+    --accent-hover: #ad3100;
     --grid-dot: rgba(26, 26, 26, 0.05);
     --dot-size: 18px;
     --sidebar-w: 275px;
     --card-r: 24px;
     --btn-r: 999px;
     --h-scale: 1.15;
-    --ui-font-size: 14px;
+    --ui-font-size: 16px;
     color-scheme: light;
   }
 
@@ -74,7 +74,7 @@
 
 /* Customizer live visual overrides (when running customizer build) */
 [data-customizer="true"] main {
-  font-size: var(--ui-font-size, 14px);
+  font-size: var(--ui-font-size, 16px);
 }
 
 @media (min-width: 1024px) {
@@ -84,7 +84,7 @@
 }
 
 main h1 {
-  font-size: calc(1.75rem * var(--h-scale, 1.15));
+  font-size: clamp(1.5rem, 1.25rem + 1.2vw, 2rem);
 }
 
 [data-customizer="true"] [data-studio-surface="true"] {
@@ -93,10 +93,12 @@ main h1 {
   border-radius: var(--card-r) !important;
 }
 
+[data-customizer="true"] .bg-\[\#c93900\],
 [data-customizer="true"] .bg-\[\#fa5008\] {
   background-color: var(--accent) !important;
 }
 
+[data-customizer="true"] .text-\[\#c93900\],
 [data-customizer="true"] .text-\[\#fa5008\] {
   color: var(--accent) !important;
 }
@@ -105,10 +107,12 @@ main h1 {
   color: var(--text-ink) !important;
 }
 
+[data-customizer="true"] .text-\[\#57534e\],
 [data-customizer="true"] .text-\[\#6b6b6b\] {
   color: var(--text-muted) !important;
 }
 
+[data-customizer="true"] .border-\[\#d8d4ca\],
 [data-customizer="true"] .border-\[\#e5e3dc\] {
   border-color: var(--border-stone) !important;
 }
@@ -117,6 +121,7 @@ main h1 {
   background-color: var(--bg-canvas) !important;
 }
 
+[data-customizer="true"] .bg-\[\#f0ede5\],
 [data-customizer="true"] .bg-\[\#eceae5\] {
   background-color: var(--bg-muted) !important;
 }
@@ -152,11 +157,6 @@ progress.brand-progress::-moz-progress-bar {
   transition: inline-size 0.25s ease;
 }
 
-  .dot-grid {
-  background-image: radial-gradient(rgba(26, 26, 26, 0.12) 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
 /* Hide browser number input spin buttons so multi-digit metrics (e.g. 213px, CMYK) never clip */
 input[type='number'] {
   -moz-appearance: textfield;
@@ -167,6 +167,23 @@ input[type='number']::-webkit-outer-spin-button,
 input[type='number']::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+dialog.studio-dialog:not([open]) {
+  display: none;
+}
+
+dialog.studio-dialog[open] {
+  margin: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 2rem);
+}
+
+dialog.studio-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .checkerboard-bg {

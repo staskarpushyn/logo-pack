@@ -211,7 +211,7 @@ export async function renderBentoBoardCanvas(
     return true;
   });
 
-  const sortedByLum = [...palette].sort(
+  const sortedByLum = palette.toSorted(
     (a, b) => relativeLuminance(a.hex) - relativeLuminance(b.hex),
   );
   const darkColor = sortedByLum[0]?.hex ?? '#1D1D1F';

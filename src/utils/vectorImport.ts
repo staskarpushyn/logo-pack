@@ -1,4 +1,5 @@
 import { rgbToHex } from './color';
+import { sanitizeSvgSecurity } from './svgEngine';
 
 export type VectorSourceFormat = 'svg' | 'eps' | 'pdf';
 
@@ -818,7 +819,7 @@ export async function parsePdfToSvg(buf: ArrayBuffer): Promise<string | null> {
 export async function importVectorFile(file: File): Promise<ImportedVectorResult> {
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.svg')) {
-    return { svgContent: await file.text(), sourceFormat: 'svg' };
+    return { svgContent: sanitizeSvgSecurity(await file.text()), sourceFormat: 'svg' };
   }
   if (lower.endsWith('.eps')) {
     const buf = await file.arrayBuffer();
